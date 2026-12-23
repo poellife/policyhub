@@ -7560,9 +7560,9 @@ function openPassDialog(o) {
       request against this (${held.map((c) => `${esc(c.investor_name)} ${fmtPct(c.pct)}`).join(', ')}).
       Passing hides it from them without answering. Decline the request${held.length === 1 ? '' : 's'}
       first if they are owed a decision.</div>` : ''}
-    ${admin ? '' : `<div class="error-box" style="margin-bottom:14px">
-      Only administrators can see a passed opportunity. Once you pass this, it leaves your
-      list too and you will need an administrator to bring it back.</div>`}
+    ${admin || isManagerUser() ? '' : `<div class="error-box" style="margin-bottom:14px">
+      Only administrators and portfolio managers can see a passed opportunity. Once you pass
+      this, it leaves your list too and you will need one of them to bring it back.</div>`}
     <div class="field"><label>Why (optional)</label>
       <textarea name="reason" rows="3" placeholder="LE too long for the price, carrier declined the change of ownership…"></textarea>
       <span class="muted" style="font-size:12px">Added to the notes with today's date, so the
