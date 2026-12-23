@@ -3315,7 +3315,11 @@ const oppFundScope = (req) => (isManager(req) ? (req.user.fundIds?.length ? req.
  * except an administrator's. Only an admin can bring it back.
  */
 const isAdmin = (req) => req.user?.role === 'admin';
-const canSeePassed = (req) => isAdmin(req);
+/* And a portfolio manager, for the deals in their own entities (or lent to
+   them): they passed on most of them themselves, and need to find one
+   again when the same policy comes back round. The entity scope still
+   applies, so this never shows a manager somebody else's deal. */
+const canSeePassed = (req) => isAdmin(req) || req.user?.role === 'manager';
 
 async function oppVisible(req, id) {
   const { rows } = await q(
@@ -3809,7 +3813,7 @@ router.get('/opportunities', wrap(async (req, res) => {
              -- or lent to this manager by name, one deal at a time
              OR EXISTS (SELECT 1 FROM opportunity_access g
                          WHERE g.opportunity_id = o.id AND g.user_id = $5))
-        -- A passed deal is on file but off the list, for everybody but an admin.
+        -- A passed deal is on file but off the list, for everybody but an admin or a manager.
         AND (o.status <> 'Passed' OR $3::boolean)
         /* The entity picker, the same one the policies grid and the
            dashboard read. A narrowing only: $2 above is what this person
