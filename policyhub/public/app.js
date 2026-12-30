@@ -1426,6 +1426,8 @@ const scaled = (v, p) =>
 
 function shell(inner) {
   const active = state.route === 'policy' ? 'policies'
+    /* A matured policy opened from the Maturities register stays there. */
+    : state.route === 'maturity' ? 'maturities'
     : state.route === 'investor' ? 'investors'
     : state.route === 'opportunity' ? 'opportunities' : state.route;
   return `
@@ -2789,6 +2791,14 @@ let detailTab = 'overview';
 
 async function policyView() {
   const p = await api(`/policies/${state.params.id}`);
+  /* A matured policy lives in the Maturities section, however it was
+     reached -- an old link, a search, the grid filtered to Matured. Sent
+     across rather than shown here, so the tab, the way back and Previous /
+     Next are all the Maturities ones. */
+  if (state.route === 'policy' && p.status === 'Matured') {
+    location.replace(`#/maturity/${p.id}`);
+    return { html: '<div class="empty"><span class="spin"></span></div>' };
+  }
   const values = [...p.values].sort((a, b) => a.as_of_date.localeCompare(b.as_of_date));
   // Only fetched when the tab is open — it replays the whole ledger.
   /* A CFO has only the overview, so the cost-of-capital card lives there
@@ -2812,12 +2822,22 @@ async function policyView() {
    * grid shows: if you searched for a carrier, next means the next one of
    * that carrier's. Landing here from a link or a reload has no list to
    * walk, so one is fetched. */
-  if (!state.policies.length && !isInvestorUser())
+  /* Opened from the Maturities register, the list walked is that register
+     -- the matured policies, in the order it was showing -- and the page
+     stays under the Maturities tab. A link or a reload has no register in
+     hand, so it is fetched, and sorted the way the register would be. */
+  const inMat = state.route === 'maturity';
+  const base = inMat ? 'maturity' : 'policy';
+  if (inMat && !(state.matWalk || []).some((x) => x.id === p.id)) {
+    const m = await api(`/maturities${entityQuery() ? `?${entityQuery()}` : ''}`).catch(() => null);
+    state.matWalk = m ? sortMaturities(m.rows, maturityColumns(m, isInvestorUser())) : [];
+  }
+  if (!inMat && !state.policies.length && !isInvestorUser())
     state.policies = await api(
       `/policies?search=${encodeURIComponent(state.filters.search)}`
       + `&status=${encodeURIComponent(state.filters.status)}`
       + `&fund=${encodeURIComponent(entityParam())}`).catch(() => []);
-  const walk = sortPolicies(state.policies || []);
+  const walk = inMat ? (state.matWalk || []) : sortPolicies(state.policies || []);
   const here = walk.findIndex((x) => x.id === p.id);
   const prev = here > 0 ? walk[here - 1] : null;
   const next = here >= 0 && here < walk.length - 1 ? walk[here + 1] : null;
@@ -2836,7 +2856,8 @@ async function policyView() {
     <div class="page-head">
       <div>
         <div class="sub policy-walk">
-          <a href="#/policies">← All policies</a>
+          <a href="${inMat ? '#/maturities' : '#/policies'}">${
+            inMat ? `← All ${isInvestorUser() ? 'realized' : 'maturities'}` : '← All policies'}</a>
           ${here >= 0 ? `
             <button class="btn-sm" id="prevPolicyBtn" ${prev ? '' : 'disabled'}
               title="${prev ? esc(`${insuredName(prev)} · ${prev.policy_number}`)
@@ -2944,8 +2965,8 @@ async function policyView() {
   return {
     html,
     after: () => {
-      $('#prevPolicyBtn')?.addEventListener('click', () => prev && go(`#/policy/${prev.id}`));
-      $('#nextPolicyBtn')?.addEventListener('click', () => next && go(`#/policy/${next.id}`));
+      $('#prevPolicyBtn')?.addEventListener('click', () => prev && go(`#/${base}/${prev.id}`));
+      $('#nextPolicyBtn')?.addEventListener('click', () => next && go(`#/${base}/${next.id}`));
       /* Left and right walk the book too — but not while somebody is typing
          in a field or reading a dialog, which is the other thing arrow keys
          do. */
@@ -2956,7 +2977,7 @@ async function policyView() {
         const el = document.activeElement;
         if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;
         const to = e.key === 'ArrowLeft' ? prev : next;
-        if (to) { e.preventDefault(); go(`#/policy/${to.id}`); }
+        if (to) { e.preventDefault(); go(`#/${base}/${to.id}`); }
       });
 
       document.querySelectorAll('.tabs button').forEach((b) =>
@@ -8522,6 +8543,9 @@ async function maturitiesView() {
   const t = m.totals;
   const matCols = maturityColumns(m, isInvestorUser());
   const rows = sortMaturities(m.rows, matCols);
+  /* The register as it is on screen, in this order: what Previous and Next
+     walk when one of these policies is opened. */
+  state.matWalk = rows;
   const investorView = isInvestorUser();
 
   // Realized position: what came in against what went in. Only meaningful once
@@ -8702,8 +8726,10 @@ async function maturitiesView() {
       wireSimpleBox();
       document.querySelectorAll('tr.clickable').forEach((tr) =>
         tr.addEventListener('click', (e) => {
-          if (e.target.closest('button')) return;
-          go(`#/policy/${tr.dataset.id}`);
+          if (e.target.closest('button, a')) return;
+          /* Stays in Maturities: the policy opens under this tab, and
+             Previous / Next walk the matured policies, not the active book. */
+          go(`#/maturity/${tr.dataset.id}`);
         }));
       document.querySelectorAll('[data-proceeds]').forEach((b) =>
         b.addEventListener('click', () =>
@@ -14890,6 +14916,8 @@ const VIEWS = {
   dashboard: dashboardView,
   policies: policiesView,
   policy: policyView,
+  /* The same page, reached from the Maturities register and kept under it. */
+  maturity: policyView,
   servicing: servicingView,
   opportunities: opportunitiesView,
   opportunity: () => (String(state.params.extra || '').startsWith('sheet-')

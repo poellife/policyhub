@@ -496,12 +496,15 @@ check('a manager can pass on a deal in their entity', passed.status === 200, `st
 check('it leaves the investor list',
   !((await json(await api(inv1, '/opportunities'))) || []).some((x) => x.id === pass1.id));
 check('and the investor cannot open it', (await api(inv1, `/opportunities/${pass1.id}`)).status === 404);
-check('it leaves the manager\'s own list too',
-  !((await json(await api(pm1, '/opportunities'))) || []).some((x) => x.id === pass1.id));
-check('and the manager who passed it can no longer open it',
-  (await api(pm1, `/opportunities/${pass1.id}`)).status === 404);
-check('nor undo it',
-  (await api(pm1, `/opportunities/${pass1.id}`, { method: 'PUT', body: { status: 'Open' } })).status === 404);
+/* A portfolio manager keeps sight of the deals passed on in their own
+   entities -- they need to find one again when the policy comes back. */
+const pmList = (await json(await api(pm1, '/opportunities'))) || [];
+check('the manager still has it, marked Passed',
+  pmList.find((x) => x.id === pass1.id)?.status === 'Passed');
+check('and can open it', (await api(pm1, `/opportunities/${pass1.id}`)).status === 200);
+check('and can put it back, then pass it again',
+  (await api(pm1, `/opportunities/${pass1.id}`, { method: 'PUT', body: { status: 'Open' } })).status === 200
+  && (await api(pm1, `/opportunities/${pass1.id}`, { method: 'PUT', body: { status: 'Passed' } })).status === 200);
 check('an admin still sees it in the list',
   ((await json(await api(admin, '/opportunities'))) || []).some((x) => x.id === pass1.id));
 check('and can open it', (await api(admin, `/opportunities/${pass1.id}`)).status === 200);

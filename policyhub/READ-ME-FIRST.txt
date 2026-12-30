@@ -1,12 +1,14 @@
-PolicyHub build 2026-11-19a  (requires build 2026-11-17d already uploaded)
+PolicyHub build 2026-12-30a  (includes 2026-12-23a)
 
 Upload:
-  src/mortality-watch.js          -> policyhub/src
+  src/api.js                      -> policyhub/src   (only if you have not uploaded 12-23a)
   public/app.js, public/build.js  -> policyhub/public
+  scripts/                        -> policyhub/scripts  (tests, optional)
 
-Change: Mortality Watch no longer searches on its own. A search runs only when
-an administrator presses "Run now" on the Mortality Watch page.
-
-If Render has an environment variable MW_SCHEDULE set to "on" or "daily",
-remove it (or set it to "off"), or the daily search will keep running.
-To bring the daily search back later, set MW_SCHEDULE=on in Render.
+Change: matured policies stay in the Maturities section.
+- Click a policy on Maturities and it opens under the Maturities tab.
+- Previous / Next (and the left/right arrow keys) step through the matured
+  policies only, in the order the register is sorted, with "2 of 14".
+- "All maturities" takes you back to the register.
+- A matured policy reached any other way (an old link, a search) is sent into
+  the Maturities section as well. Active policies are unchanged.
